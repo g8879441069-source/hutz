@@ -410,11 +410,25 @@
     .up-tip .ut-st{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;font-weight:500;color:#93c5fd}
     .up-tip .ut-st i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
 
-    /* Reviews additions */
+    /* Reviews carousel & additions */
     .rev-head-cta{margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:8px}
     .rev-head-cta small{font-size:12.5px;color:var(--text-muted)}
     .rev-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
     .rev-tag{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;color:#bfdbfe;background:var(--accent-soft);border:1px solid rgba(59,130,246,.28)}
+    .rev-carousel{position:relative}
+    .reviews{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px 2px 10px}
+    .reviews::-webkit-scrollbar{display:none}
+    .reviews .card-wrap{flex:0 0 calc((100% - 42px) / 4);scroll-snap-align:start;height:auto}
+    .rev-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
+    .rev-arrow{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#18181b;color:var(--text);
+      display:grid;place-items:center;cursor:pointer;transition:transform .3s var(--spring),background-color .25s,border-color .25s,opacity .25s;touch-action:manipulation}
+    .rev-arrow svg{width:18px;height:18px}
+    .rev-arrow:hover:not(:disabled){background:#222226;border-color:var(--line-hot);transform:translate3d(0,-1px,0)}
+    .rev-arrow:active:not(:disabled){transform:scale(.94)}
+    .rev-arrow:disabled{opacity:.32;cursor:default}
+    .rev-count{font-size:13px;color:var(--text-muted);font-variant-numeric:tabular-nums;min-width:74px;text-align:center}
+    @media (max-width:980px){.reviews .card-wrap{flex:0 0 calc((100% - 14px) / 2)}}
+    @media (max-width:560px){.reviews .card-wrap{flex:0 0 84%}}
     @media (max-width:520px){.uptime{padding:18px 16px}.up-bars{gap:3px;height:36px}}
   </style>
 </head>
@@ -857,11 +871,22 @@
             <small>Только для реальных пользователей · 1 отзыв с аккаунта</small>
           </div>
         </div>
-        <div class="grid reviews" id="reviewsGrid">
+        <div class="rev-carousel">
+          <div class="reviews" id="reviewsGrid">
           <div class="card-wrap reveal" style="--d:0ms"><article class="rev glass"><div class="rev-top"><span class="st" aria-label="5 из 5">★★★★★</span><span class="rev-tag">Мобильная связь</span></div><p>Билайн в метро держит стабильно, не рвётся даже в тоннелях. Раньше обычный VPN отваливался каждые пять минут.</p><footer><b>Артём</b> · пользователь HUTZ Vpn</footer></article></div>
           <div class="card-wrap reveal" style="--d:70ms"><article class="rev glass"><div class="rev-top"><span class="st" aria-label="5 из 5">★★★★★</span><span class="rev-tag">YouTube / Соцсети</span></div><p>YouTube в 4K без буферизации, а вечером скорость не проседает. Для меня это главное.</p><footer><b>Марина</b> · пользователь HUTZ Vpn</footer></article></div>
           <div class="card-wrap reveal" style="--d:140ms"><article class="rev glass"><div class="rev-top"><span class="st" aria-label="5 из 5">★★★★★</span><span class="rev-tag">Wi-Fi</span></div><p>Поставил Happ, нажал одну кнопку в боте — через минуту всё работало. Ни конфигов, ни настроек.</p><footer><b>Игорь</b> · пользователь HUTZ Vpn</footer></article></div>
           <div class="card-wrap reveal" style="--d:210ms"><article class="rev glass"><div class="rev-top"><span class="st" aria-label="5 из 5">★★★★★</span><span class="rev-tag">Мобильная связь</span></div><p>МТС и дома, и в дороге ровно. Оплатила через СБП, никаких автосписаний — это подкупило.</p><footer><b>Дарья</b> · пользователь HUTZ Vpn</footer></article></div>
+          </div>
+          <div class="rev-nav" id="revNav">
+            <button class="rev-arrow" type="button" id="revPrev" aria-label="Предыдущие отзывы" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="rev-count" id="revCount"></span>
+            <button class="rev-arrow" type="button" id="revNext" aria-label="Следующие отзывы">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
         </div>
       </div></section>
 
@@ -1590,9 +1615,45 @@
               if (item && item.author && item.text) frag.appendChild(buildCard(item));
             });
             grid.insertBefore(frag, grid.firstChild);
+            grid.scrollLeft = 0;
+            syncNav();
           })
           .catch(function () {})
           .then(function () { if (tm) clearTimeout(tm); });
+
+        var prevBtn = document.getElementById('revPrev');
+        var nextBtn = document.getElementById('revNext');
+        var countEl = document.getElementById('revCount');
+
+        function stepWidth() {
+          var card = grid.querySelector('.card-wrap');
+          return card ? (card.getBoundingClientRect().width + 14) : 280;
+        }
+
+        function syncNav() {
+          if (!prevBtn || !nextBtn) return;
+          var maxScroll = Math.max(0, grid.scrollWidth - grid.clientWidth);
+          prevBtn.disabled = grid.scrollLeft <= 2;
+          nextBtn.disabled = grid.scrollLeft >= maxScroll - 2;
+          if (countEl) {
+            var total = grid.querySelectorAll('.card-wrap').length;
+            countEl.textContent = 'Всего: ' + total;
+          }
+        }
+
+        if (prevBtn) prevBtn.addEventListener('click', function () {
+          grid.scrollBy({ left: -stepWidth(), behavior: 'smooth' });
+        });
+        if (nextBtn) nextBtn.addEventListener('click', function () {
+          grid.scrollBy({ left: stepWidth(), behavior: 'smooth' });
+        });
+
+        var st = 0;
+        grid.addEventListener('scroll', function () {
+          if (!st) st = requestAnimationFrame(function () { st = 0; syncNav(); });
+        }, { passive: true });
+        window.addEventListener('resize', syncNav, { passive: true });
+        syncNav();
       })();
     })();
   </script>
